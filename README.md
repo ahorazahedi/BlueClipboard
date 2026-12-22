@@ -1,3 +1,5 @@
+![BlueClipboard: clipboard history and nine extra clipboards for your Mac](docs/banner.png)
+
 # BlueClipboard
 
 A Mac menu bar app that keeps your clipboard history and gives you nine extra clipboards (slots). Needs macOS 14 or later, and uses

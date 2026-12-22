@@ -1,0 +1,48 @@
+name: Release
+
+# Manual only. Do not add push, pull_request, tag or schedule triggers: Actions minutes are limited.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, for example 1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use a version such as 1.0.0"; exit 1; }
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "::error::v$VERSION already exists"; exit 1; fi
+
+      - name: Test
+        run: swift test
+
+      - name: Build
+        run: UNIVERSAL=1 ./scripts/build-app.sh
+
+      - name: Package
+        run: |
+          cd build
+          ditto -c -k --keepParent BlueClipboard.app "BlueClipboard-$VERSION.zip"
+          shasum -a 256 "BlueClipboard-$VERSION.zip" > "BlueClipboard-$VERSION.zip.sha256"
+
+      - name: Publish
+        run: |
+          gh release create "v$VERSION" "build/BlueClipboard-$VERSION.zip" "build/BlueClipboard-$VERSION.zip.sha256" \
+            --target "$GITHUB_SHA" --title "BlueClipboard $VERSION" --generate-notes
